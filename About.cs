@@ -55,11 +55,11 @@ partial class PanelForm
             "۱. ماژول‌های نصب‌شده را انتخاب کنید. زمان پایه و درصدها از «تنظیمات رشد» قابل تغییرند.\n" +
             "۲. پس از برداشت آخرین گل، «برداشت کردم» را بزنید یا از میان‌بر استفاده کنید. برای چرخه‌ای که از قبل شروع شده، «اصلاح زمان» را بزنید.\n" +
             "۳. میان‌بر کنار تایمر دیده می‌شود. بعد از ثبت برداشت، نوار سه‌ثانیه‌ای پر می‌شود. برای لغو ریست، قبل از پر شدن نوار روی پیام کلیک کنید.\n" +
-            "۴. برای دسترسی سریع به گزینه‌ها روی تایمر شناور راست‌کلیک کنید یا از آیکون کنار ساعت استفاده کنید.",
+            "۴. دستگیرهٔ چهارجهتهٔ کنار تایمر شناور را بکشید. موقعیت با رها کردن ماوس ذخیره می‌شود. برای دیدن منوی سریع، روی تایمر یا آیکون کنار ساعت راست‌کلیک کنید.",
             "1. Select the installed modules. Use Growth settings to adjust the base time or bonuses.\n" +
             "2. Log the harvest after picking the last plant. Use Adjust timer to match a cycle already in progress.\n" +
             "3. The shortcut is shown beside the timer. Logging a harvest starts a three-second bar. Click the message before the bar fills to cancel the reset.\n" +
-            "4. Right-click the floating timer or the tray icon to open the quick menu."));
+            "4. Drag the four-arrow handle to move the floating timer. Its position is saved when you release the mouse. Right-click the timer or tray icon for the quick menu."));
 
         var privacy = Put(about, new Label { RightToLeft = ReadingDirection },
             T("حریم خصوصی و نحوهٔ کار", "Privacy and game integration"), 24, 356, 478, 30, 12);

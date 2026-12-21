@@ -46,14 +46,20 @@ partial class PanelForm:Form {
  Button harvest,mini;
  Label shortcutBadge;
  Panel resetTrack, resetFill;
- const int FloatingWidth = 254;
+ const int TimerWidth = 254;
+ const int GripWidth = 32;
+ const int FloatingWidth = TimerWidth + GripWidth;
+ Label dragGrip;
+ readonly ToolTip overlayTip = new();
+ Point? dragOffset;
+ Point dragStart;
  const int FloatingHeight = 46;
  static readonly TimeSpan ResetDelay = TimeSpan.FromSeconds(3);
  Button[] tiles=new Button[3];
  CheckBox floating;
- Button growthSettings, adjustTime, movePanel, aboutButton, languageButton;
+ Button growthSettings, adjustTime, aboutButton, languageButton;
  ContextMenuStrip menu;
- ToolStripMenuItem openItem, harvestItem, overlayItem, moveItem, aboutItem, exitItem;
+ ToolStripMenuItem openItem, harvestItem, overlayItem, aboutItem, exitItem;
  string T(string persian, string english) => f.English ? english : persian;
  RightToLeft ReadingDirection => f.English ? RightToLeft.No : RightToLeft.Yes;
  string ModuleName(int index) => index switch
@@ -107,9 +113,8 @@ partial class PanelForm:Form {
   }
   growthSettings=ActionButton("",22,374,174,Settings);
   adjustTime=ActionButton("",208,374,174,Adjust);
-  floating=Put(this,new CheckBox{Checked=f.Floating},"",207,428,175,36);
+  floating=Put(this,new CheckBox{Checked=f.Floating},"",22,428,360,36);
   floating.CheckedChanged+=(_,_)=>{f.Floating=floating.Checked;Save();RefreshView();};
-  movePanel=ActionButton("",22,426,174,MoveBar);
   shortcut=Put(this,new Label(),"",6,477,392,34,10);
   aboutButton=ActionButton("",22,515,248,ShowAbout);
   languageButton=ActionButton("",282,515,100,()=>{
@@ -125,6 +130,26 @@ partial class PanelForm:Form {
   resetFill = new Panel { BackColor = mint, Height = resetTrack.Height };
   resetTrack.Controls.Add(resetFill);
   bar.ClientSize = new Size(FloatingWidth, FloatingHeight);
+  dragGrip = Put(bar, new Label
+  {
+   BackColor = card,
+   ForeColor = mint,
+   Cursor = Cursors.SizeAll,
+   AccessibleRole = AccessibleRole.Grip
+  }, "", TimerWidth, 0, GripWidth, 40);
+  dragGrip.Paint += DrawDragGrip;
+  dragGrip.MouseDown += BeginBarDrag;
+  dragGrip.MouseMove += MoveBarWithPointer;
+  dragGrip.MouseUp += (_, e) =>
+  {
+   if (e.Button == MouseButtons.Left && dragGrip.Capture)
+    dragGrip.Capture = false;
+  };
+  dragGrip.MouseCaptureChanged += (_, _) =>
+  {
+   if (!dragGrip.Capture)
+    FinishBarDrag();
+  };
   mini.Click += (_, _) =>
   {
    if (resetAt.HasValue || f.Left(DateTime.UtcNow) == 0)
@@ -132,23 +157,23 @@ partial class PanelForm:Form {
   };
   resetTrack.Click += (_, _) => Record();
   resetFill.Click += (_, _) => Record();
-  bar.Location=new Point(f.X,f.Y);
-  if(!Screen.AllScreens.Any(s=>s.WorkingArea.Contains(bar.Bounds)))bar.Location=new Point(30,100);
+  var savedLocation = new Point(f.X, f.Y);
+  bar.Location = ClampBarLocation(savedLocation, Screen.FromRectangle(new Rectangle(savedLocation, bar.Size)).WorkingArea);
   menu = new ContextMenuStrip();
   tray.ContextMenuStrip = menu;
   mini.ContextMenuStrip = menu;
   shortcutBadge.ContextMenuStrip = menu;
+  dragGrip.ContextMenuStrip = menu;
   bar.ContextMenuStrip = menu;
   openItem = AddMenuItem(Open);
   harvestItem = AddMenuItem(Record);
   overlayItem = AddMenuItem(() => floating.Checked = !floating.Checked);
-  moveItem = AddMenuItem(() => { Open(); MoveBar(); });
   menu.Items.Add(new ToolStripSeparator());
   aboutItem = AddMenuItem(() => { Open(); ShowAbout(); });
   exitItem = AddMenuItem(() => { quitting = true; Close(); });
   tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Open();};tray.Visible=!testMode;
   FormClosing+=(_,e)=>{if(!testMode&&!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-  FormClosed+=(_,_)=>{timer.Stop();tray.Dispose();bar.Dispose();menu.Dispose();};
+  FormClosed+=(_,_)=>{timer.Stop();tray.Dispose();overlayTip.Dispose();bar.Dispose();menu.Dispose();};
   Bind();ApplyLanguage();timer.Tick+=(_,_)=>RefreshView();timer.Start();RefreshView();
   if(first&&!testMode)Open();
  }
@@ -166,13 +191,13 @@ partial class PanelForm:Form {
   adjustTime.Text = T("اصلاح زمان", "Adjust timer");
   floating.Text = T("نمایش روی بازی", "Show floating timer");
   floating.RightToLeft = ReadingDirection;
-  movePanel.Text = T("جابه‌جایی پنل", "Move timer");
+  dragGrip.AccessibleName = T("دستگیرهٔ جابه‌جایی تایمر", "Timer drag handle");
+  overlayTip.SetToolTip(dragGrip, T("برای جابه‌جایی پنل بکشید", "Drag to move the timer"));
   aboutButton.Text = T("راهنما و درباره", "Help and About");
   languageButton.Text = T("English", "فارسی");
   menu.RightToLeft = ReadingDirection;
   openItem.Text = T("پنل اصلی", "Open dashboard");
   overlayItem.Text = T("نمایش تایمر شناور", "Show floating timer");
-  moveItem.Text = movePanel.Text;
   aboutItem.Text = aboutButton.Text;
   exitItem.Text = T("خروج", "Exit");
   RefreshView();
@@ -255,7 +280,7 @@ partial class PanelForm:Form {
   mini.Text = pending ? harvest.Text
    : left == 0 ? T("آماده  •  برداشت کردم", "Ready  •  Log harvest") : time.Text;
   bool showShortcut = registered && !pending;
-  mini.Width = showShortcut ? shortcutBadge.Left : FloatingWidth;
+  mini.Width = showShortcut ? shortcutBadge.Left : TimerWidth;
   shortcutBadge.Text = showShortcut ? HotkeyChord : "";
   shortcutBadge.Visible = showShortcut;
   mini.ForeColor = pending || left == 0 ? ink : time.ForeColor;
@@ -273,14 +298,62 @@ partial class PanelForm:Form {
   else if (!bar.Visible)
    bar.Show();
  }
- void MoveBar(){
-  floating.Checked=true;
-  var mover=new Form{FormBorderStyle=FormBorderStyle.FixedToolWindow,StartPosition=FormStartPosition.Manual,Location=bar.Location,Text=T("از اینجا بکشید", "Drag to move"),TopMost=true,ClientSize=bar.ClientSize};
-  Put(mover,new Button(),T("ثبت موقعیت", "Save position"),0,0,FloatingWidth,FloatingHeight).DialogResult=DialogResult.OK;
-  bar.Hide();
-  if(mover.ShowDialog(this)==DialogResult.OK){bar.Location=mover.Location;f.X=bar.Left;f.Y=bar.Top;Save();}
-  mover.Dispose();RefreshView();
+ static void DrawDragGrip(object sender, PaintEventArgs e)
+ {
+  var grip = (Label)sender;
+  var graphics = e.Graphics;
+  graphics.TranslateTransform(grip.Width / 2f, grip.Height / 2f);
+  graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+  using var pen = new Pen(grip.ForeColor, 1.5f);
+  for (int direction = 0; direction < 4; direction++)
+  {
+   graphics.DrawLine(pen, 0, 0, 0, -8);
+   graphics.DrawLines(pen, [new Point(-3, -5), new Point(0, -8), new Point(3, -5)]);
+   graphics.RotateTransform(90);
+  }
  }
+
+ void BeginBarDrag(object sender, MouseEventArgs e)
+ {
+  if (e.Button != MouseButtons.Left)
+   return;
+
+  dragStart = bar.Location;
+  dragOffset = new Point(MousePosition.X - dragStart.X, MousePosition.Y - dragStart.Y);
+  dragGrip.Capture = true;
+ }
+
+ void MoveBarWithPointer(object sender, MouseEventArgs e)
+ {
+  if (!dragGrip.Capture || dragOffset is not Point offset)
+   return;
+
+  var pointer = MousePosition;
+  var desired = new Point(pointer.X - offset.X, pointer.Y - offset.Y);
+  bar.Location = ClampBarLocation(desired, Screen.FromPoint(pointer).WorkingArea);
+ }
+
+ Point ClampBarLocation(Point desired, Rectangle workArea)
+ {
+  return new Point(
+   Math.Clamp(desired.X, workArea.Left, Math.Max(workArea.Left, workArea.Right - bar.Width)),
+   Math.Clamp(desired.Y, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - bar.Height)));
+ }
+
+ void FinishBarDrag()
+ {
+  if (!dragOffset.HasValue)
+   return;
+
+  dragOffset = null;
+  if (bar.Location == dragStart)
+   return;
+
+  f.X = bar.Left;
+  f.Y = bar.Top;
+  Save();
+ }
+
  Form Dialog(string title,int height){
   bar.Hide();
   var d=new Form{Text=title,ClientSize=new Size(340,height),BackColor=ink,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false};
@@ -323,6 +396,16 @@ partial class PanelForm:Form {
    model.End=now.AddMinutes(1);if(model.Left(now)!=60||model.Left(now.AddHours(1))!=0)throw new Exception();
    using var test = new PanelForm(true);
    test.f.Floating = false;
+   var workArea = new Rectangle(-1600, 0, 1600, 900);
+   var edge = test.ClampBarLocation(new Point(0, 920), workArea);
+   if (edge != new Point(workArea.Right - test.bar.Width, workArea.Bottom - test.bar.Height))
+    throw new Exception("Floating timer must remain within the monitor work area.");
+   test.dragStart = test.bar.Location;
+   test.dragOffset = Point.Empty;
+   test.bar.Location = edge;
+   test.FinishBarDrag();
+   if (test.f.X != edge.X || test.f.Y != edge.Y)
+    throw new Exception("Releasing the drag did not save the floating timer position.");
    test.f.End = now.AddMinutes(2);
    // Exercise the window message handler while the timer is already running.
    test.f.Key = (int)Keys.F10;
