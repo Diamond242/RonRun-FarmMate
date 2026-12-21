@@ -14,8 +14,8 @@ class Farm {
  public bool[] Enabled {get;set;}=[true,true,true];
  public DateTime? End {get;set;}
  public bool Floating {get;set;}=true;
- public int X {get;set;}=32;
- public int Y {get;set;}=100;
+ public int? X {get;set;}
+ public int? Y {get;set;}
  public bool ControlModifier {get;set;}
  public int Key {get;set;}=(int)Keys.G;
  public int Bonus()=>Rates.Where((r,i)=>Enabled[i]).Sum();
@@ -46,14 +46,18 @@ partial class PanelForm:Form {
  Button harvest,mini;
  Label shortcutBadge;
  Panel resetTrack, resetFill;
- const int TimerWidth = 254;
- const int GripWidth = 32;
- const int FloatingWidth = TimerWidth + GripWidth;
+ const int FloatingWidth = 92;
+ const int GripHeight = 20;
+ const int CountdownHeight = 31;
+ const int ShortcutHeight = 21;
+ const int ProgressHeight = 4;
  Label dragGrip;
  readonly ToolTip overlayTip = new();
+ readonly Font compactOverlayFont = new("Segoe UI", 8.25f, FontStyle.Bold);
+ readonly Font countdownOverlayFont = new("Segoe UI", 12, FontStyle.Bold);
  Point? dragOffset;
  Point dragStart;
- const int FloatingHeight = 46;
+ const int FloatingHeight = GripHeight + CountdownHeight + ShortcutHeight + ProgressHeight;
  static readonly TimeSpan ResetDelay = TimeSpan.FromSeconds(3);
  Button[] tiles=new Button[3];
  CheckBox floating;
@@ -122,11 +126,11 @@ partial class PanelForm:Form {
    Save();
    ApplyLanguage();
   });
-  mini = Put(bar, new Button(), "", 0, 0, 154, 40, 10);
-  shortcutBadge = Put(bar, new Label(), "", 154, 0, 100, 40, 9);
+  mini = Put(bar, new Button { Padding = Padding.Empty }, "", 0, GripHeight, FloatingWidth, CountdownHeight, 12);
+  shortcutBadge = Put(bar, new Label(), "", 0, GripHeight + CountdownHeight, FloatingWidth, ShortcutHeight, 8);
   shortcutBadge.RightToLeft = RightToLeft.No;
   shortcutBadge.ForeColor = Color.Gainsboro;
-  resetTrack = Put(bar, new Panel { BackColor = card }, "", 0, 40, FloatingWidth, 6);
+  resetTrack = Put(bar, new Panel { BackColor = card }, "", 0, FloatingHeight - ProgressHeight, FloatingWidth, ProgressHeight);
   resetFill = new Panel { BackColor = mint, Height = resetTrack.Height };
   resetTrack.Controls.Add(resetFill);
   bar.ClientSize = new Size(FloatingWidth, FloatingHeight);
@@ -136,7 +140,7 @@ partial class PanelForm:Form {
    ForeColor = mint,
    Cursor = Cursors.SizeAll,
    AccessibleRole = AccessibleRole.Grip
-  }, "", TimerWidth, 0, GripWidth, 40);
+  }, "", 0, 0, FloatingWidth, GripHeight);
   dragGrip.Paint += DrawDragGrip;
   dragGrip.MouseDown += BeginBarDrag;
   dragGrip.MouseMove += MoveBarWithPointer;
@@ -157,8 +161,16 @@ partial class PanelForm:Form {
   };
   resetTrack.Click += (_, _) => Record();
   resetFill.Click += (_, _) => Record();
-  var savedLocation = new Point(f.X, f.Y);
-  bar.Location = ClampBarLocation(savedLocation, Screen.FromRectangle(new Rectangle(savedLocation, bar.Size)).WorkingArea);
+  if (f.X is int savedX && f.Y is int savedY)
+  {
+   var savedLocation = new Point(savedX, savedY);
+   bar.Location = ClampBarLocation(savedLocation, Screen.FromRectangle(new Rectangle(savedLocation, bar.Size)).WorkingArea);
+  }
+  else
+  {
+   var workArea = Screen.FromPoint(MousePosition).WorkingArea;
+   bar.Location = ClampBarLocation(new Point(workArea.Right - bar.Width - 12, workArea.Top + 96), workArea);
+  }
   menu = new ContextMenuStrip();
   tray.ContextMenuStrip = menu;
   mini.ContextMenuStrip = menu;
@@ -173,7 +185,7 @@ partial class PanelForm:Form {
   exitItem = AddMenuItem(() => { quitting = true; Close(); });
   tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Open();};tray.Visible=!testMode;
   FormClosing+=(_,e)=>{if(!testMode&&!quitting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-  FormClosed+=(_,_)=>{timer.Stop();tray.Dispose();overlayTip.Dispose();bar.Dispose();menu.Dispose();};
+  FormClosed+=(_,_)=>{timer.Stop();tray.Dispose();overlayTip.Dispose();bar.Dispose();compactOverlayFont.Dispose();countdownOverlayFont.Dispose();menu.Dispose();};
   Bind();ApplyLanguage();timer.Tick+=(_,_)=>RefreshView();timer.Start();RefreshView();
   if(first&&!testMode)Open();
  }
@@ -277,10 +289,13 @@ partial class PanelForm:Form {
   }
   RefreshHotkeyLabel();
   tray.Text = "FarmMate  " + (left <= 0 ? status.Text : time.Text);
-  mini.Text = pending ? harvest.Text
-   : left == 0 ? T("آماده  •  برداشت کردم", "Ready  •  Log harvest") : time.Text;
+  mini.Text = pending ? T("برای لغو\nریست تایمر\nکلیک کنید", "Click to cancel\ntimer reset")
+   : left == 0 ? T("برداشت کردم", "Log harvest") : time.Text;
+  mini.AccessibleName = pending ? harvest.Text : mini.Text;
   bool showShortcut = registered && !pending;
-  mini.Width = showShortcut ? shortcutBadge.Left : TimerWidth;
+  int contentHeight = CountdownHeight + ShortcutHeight;
+  mini.Height = showShortcut ? CountdownHeight : contentHeight;
+  mini.Font = pending || left == 0 ? compactOverlayFont : countdownOverlayFont;
   shortcutBadge.Text = showShortcut ? HotkeyChord : "";
   shortcutBadge.Visible = showShortcut;
   mini.ForeColor = pending || left == 0 ? ink : time.ForeColor;
@@ -396,6 +411,9 @@ partial class PanelForm:Form {
    model.End=now.AddMinutes(1);if(model.Left(now)!=60||model.Left(now.AddHours(1))!=0)throw new Exception();
    using var test = new PanelForm(true);
    test.f.Floating = false;
+   if (test.bar.Width >= 100 || test.shortcutBadge.Top <= test.mini.Top ||
+       test.dragGrip.Bottom != test.mini.Top || test.resetTrack.Bottom != test.bar.ClientSize.Height)
+    throw new Exception("The overlay should stack its controls in a narrow vertical panel.");
    var workArea = new Rectangle(-1600, 0, 1600, 900);
    var edge = test.ClampBarLocation(new Point(0, 920), workArea);
    if (edge != new Point(workArea.Right - test.bar.Width, workArea.Bottom - test.bar.Height))
