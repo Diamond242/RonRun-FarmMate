@@ -21,7 +21,9 @@ partial class PanelForm
             Text = T("راهنما و دربارهٔ FarmMate", "FarmMate Help and About"),
             Icon = Icon,
             BackColor = ink,
-            ClientSize = new Size(494, 530),
+            ClientSize = new Size(526, 583),
+            RightToLeft = ReadingDirection,
+            RightToLeftLayout = !f.English,
             StartPosition = FormStartPosition.CenterParent,
             FormBorderStyle = FormBorderStyle.FixedDialog,
             MaximizeBox = false,
@@ -35,38 +37,40 @@ partial class PanelForm
         about.Disposed += (_, _) => image.Image.Dispose();
 
         var version = typeof(PanelForm).Assembly.GetName().Version.ToString(3);
-        var title = Put(about, new Label(), $"FarmMate  {version}", 84, 16, 380, 30, 16);
+        var title = Put(about, new Label(), $"FarmMate  {version}", 84, 16, 416, 30, 16);
         title.TextAlign = ContentAlignment.MiddleLeft;
         var subtitle = Put(about, new Label(), T("تایمر متن‌باز گلخانه برای ROB RUN   •   توسعه‌دهنده وحید",
-            "Open-source greenhouse timer for ROB RUN   •   Vahid"), 84, 48, 380, 26, 10);
+            "Open-source greenhouse timer for ROB RUN   •   Vahid"), 84, 48, 416, 30, 10);
         subtitle.TextAlign = ContentAlignment.MiddleLeft;
 
-        AddLink(about, "vahid.top", DeveloperWebsite, 347);
-        AddLink(about, T("سورس در GitHub", "Source on GitHub"), SourceRepository, 210);
+        AddLink(about, "vahid.top", DeveloperWebsite, 24);
+        AddLink(about, T("سورس در GitHub", "Source on GitHub"), SourceRepository, 153);
 
         var instructions = Put(about, new Label { RightToLeft = ReadingDirection },
-            T("شروع کار", "Getting started"), 24, 124, 446, 30, 12);
+            T("شروع کار", "Getting started"), 24, 124, 478, 30, 12);
         instructions.ForeColor = mint;
-        instructions.TextAlign = f.English ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
+        instructions.TextAlign = ContentAlignment.MiddleLeft;
 
-        AddAboutText(about, 159, 142, T(
+        AddAboutText(about, 159, 189, T(
             "۱. ماژول‌های نصب‌شده را انتخاب کنید. زمان پایه و درصدها از «تنظیمات رشد» قابل تغییرند.\n" +
             "۲. پس از برداشت آخرین گل، «برداشت کردم» را بزنید یا از میان‌بر استفاده کنید. برای چرخه‌ای که از قبل شروع شده، «اصلاح زمان» را بزنید.\n" +
-            "۳. برای دسترسی سریع به گزینه‌ها روی تایمر شناور راست‌کلیک کنید یا از آیکون کنار ساعت استفاده کنید.",
+            "۳. میان‌بر کنار تایمر دیده می‌شود. بعد از ثبت برداشت، نوار سه‌ثانیه‌ای پر می‌شود. برای لغو ریست، قبل از پر شدن نوار روی پیام کلیک کنید.\n" +
+            "۴. برای دسترسی سریع به گزینه‌ها روی تایمر شناور راست‌کلیک کنید یا از آیکون کنار ساعت استفاده کنید.",
             "1. Select the installed modules. Use Growth settings to adjust the base time or bonuses.\n" +
             "2. Log the harvest after picking the last plant. Use Adjust timer to match a cycle already in progress.\n" +
-            "3. Right-click the floating timer or the tray icon to open the quick menu."));
+            "3. The shortcut is shown beside the timer. Logging a harvest starts a three-second bar. Click the message before the bar fills to cancel the reset.\n" +
+            "4. Right-click the floating timer or the tray icon to open the quick menu."));
 
         var privacy = Put(about, new Label { RightToLeft = ReadingDirection },
-            T("حریم خصوصی و نحوهٔ کار", "Privacy and game integration"), 24, 309, 446, 30, 12);
+            T("حریم خصوصی و نحوهٔ کار", "Privacy and game integration"), 24, 356, 478, 30, 12);
         privacy.ForeColor = mint;
-        privacy.TextAlign = f.English ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleRight;
+        privacy.TextAlign = ContentAlignment.MiddleLeft;
 
-        AddAboutText(about, 345, 118, T(
+        AddAboutText(about, 394, 120, T(
             "FarmMate با ساعت ویندوز و زمان‌هایی که وارد می‌کنید کار می‌کند. به پردازش، حافظه، فایل‌ها یا تصویر بازی دسترسی ندارد، ورودی به بازی نمی‌فرستد و دادهٔ شخصی یا سیستمی جمع‌آوری نمی‌کند. فقط تنظیمات و زمان برداشت روی همین دستگاه ذخیره می‌شوند.",
             "FarmMate uses the Windows clock and the timing details you enter. It does not read the game's process, memory, files, or screen, send input to the game, or collect personal or system data. Settings and the harvest deadline stay on this device."));
 
-        var close = Put(about, new Button { DialogResult = DialogResult.OK }, T("بستن", "Close"), 24, 474, 446, 36);
+        var close = Put(about, new Button { DialogResult = DialogResult.OK }, T("بستن", "Close"), 24, 528, 478, 36);
         about.AcceptButton = close;
         about.CancelButton = close;
         return about;
@@ -74,14 +78,17 @@ partial class PanelForm
 
     private void AddAboutText(Form about, int y, int height, string text)
     {
-        var label = Put(about, new Label { RightToLeft = ReadingDirection }, text, 24, y, 446, height, 10);
+        var label = Put(about, new Label { RightToLeft = ReadingDirection }, text, 24, y, 478, height, 10);
         label.Font = new Font("Segoe UI", 10, FontStyle.Regular);
-        label.TextAlign = f.English ? ContentAlignment.TopLeft : ContentAlignment.TopRight;
+        label.TextAlign = ContentAlignment.TopLeft;
     }
 
     private static void AddLink(Form about, string title, string url, int x)
     {
         var link = Put(about, new LinkLabel { LinkColor = mint, ActiveLinkColor = Color.White }, title, x, 82, 123, 30, 10);
+        link.TextAlign = ContentAlignment.MiddleLeft;
+        if (url == DeveloperWebsite)
+            link.RightToLeft = RightToLeft.No;
         link.LinkClicked += (_, _) =>
         {
             try

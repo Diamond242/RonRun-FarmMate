@@ -6,7 +6,7 @@ FarmMate is an open-source Windows companion that tracks greenhouse harvests in 
 
 1. Start FarmMate. The interface opens in Persian by default. Select **English** on the dashboard to switch languages.
 2. Select the fan, water pump, and UV lamp installed on your tables. Use **Growth settings** to change the base time, module bonuses, or harvest shortcut.
-3. After harvesting the last plant in the group, select **Log harvest** or press **Alt + G** to start the next cycle. If a cycle is already underway, use **Adjust timer** to enter the remaining time.
+3. After harvesting the last plant in the group, select **Log harvest** or press **Alt + G** to queue the next cycle. The floating timer shows your shortcut and a three-second progress bar when you log a harvest. Click the cancellation message before the bar fills to keep the current timer. If a cycle is already underway, use **Adjust timer** to enter the remaining time.
 4. Right-click the floating timer or the notification-area icon to open the quick menu. The floating timer can be moved or hidden. Its window works best in windowed or borderless mode.
 
 FarmMate uses one shared timer for tables with the same setup. It calculates the next cycle from a configurable base duration divided by one plus the combined growth bonuses. The defaults use 60 minutes and bonuses of 12%, 14%, and 24%, yielding a 40-minute cycle with all three modules enabled. The deadline is saved locally and the timer waits for a manual harvest confirmation after it reaches zero.

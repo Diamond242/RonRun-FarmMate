@@ -44,6 +44,11 @@ partial class PanelForm:Form {
  NotifyIcon tray=new(){Text="FarmMate"};
  Label time,summary,status,shortcut;
  Button harvest,mini;
+ Label shortcutBadge;
+ Panel resetTrack, resetFill;
+ const int FloatingWidth = 254;
+ const int FloatingHeight = 46;
+ static readonly TimeSpan ResetDelay = TimeSpan.FromSeconds(3);
  Button[] tiles=new Button[3];
  CheckBox floating;
  Button growthSettings, adjustTime, movePanel, aboutButton, languageButton;
@@ -57,8 +62,7 @@ partial class PanelForm:Form {
   1 => T("واترپمپ", "Water pump"),
   _ => T("لامپ UV", "UV lamp")
  };
- DateTime? previous;
- DateTime undoUntil;
+ DateTime? resetAt;
  const int HotkeyId=1;
  const int HotkeyMessage=0x0312;
  const uint Alt=0x0001, ControlModifier=0x0002, NoRepeat=0x4000;
@@ -113,17 +117,27 @@ partial class PanelForm:Form {
    Save();
    ApplyLanguage();
   });
-  mini=Put(bar,new Button(),"",0,0,174,42);
-  bar.ClientSize=mini.Size;
-  mini.Click+=(_,_)=>{
-   if (f.Left(DateTime.UtcNow) == 0 || DateTime.UtcNow < undoUntil)
+  mini = Put(bar, new Button(), "", 0, 0, 154, 40, 10);
+  shortcutBadge = Put(bar, new Label(), "", 154, 0, 100, 40, 9);
+  shortcutBadge.RightToLeft = RightToLeft.No;
+  shortcutBadge.ForeColor = Color.Gainsboro;
+  resetTrack = Put(bar, new Panel { BackColor = card }, "", 0, 40, FloatingWidth, 6);
+  resetFill = new Panel { BackColor = mint, Height = resetTrack.Height };
+  resetTrack.Controls.Add(resetFill);
+  bar.ClientSize = new Size(FloatingWidth, FloatingHeight);
+  mini.Click += (_, _) =>
+  {
+   if (resetAt.HasValue || f.Left(DateTime.UtcNow) == 0)
     Record();
   };
+  resetTrack.Click += (_, _) => Record();
+  resetFill.Click += (_, _) => Record();
   bar.Location=new Point(f.X,f.Y);
   if(!Screen.AllScreens.Any(s=>s.WorkingArea.Contains(bar.Bounds)))bar.Location=new Point(30,100);
   menu = new ContextMenuStrip();
   tray.ContextMenuStrip = menu;
   mini.ContextMenuStrip = menu;
+  shortcutBadge.ContextMenuStrip = menu;
   bar.ContextMenuStrip = menu;
   openItem = AddMenuItem(Open);
   harvestItem = AddMenuItem(Record);
@@ -180,9 +194,10 @@ partial class PanelForm:Form {
 
   registered = f.Key != 0 && RegisterHotKey(Handle, HotkeyId, modifiers, f.Key);
  }
+ string HotkeyChord => (f.ControlModifier ? "Ctrl + Alt + " : "Alt + ") + (Keys)f.Key;
  void RefreshHotkeyLabel()
  {
-  string chord = (f.ControlModifier ? "Ctrl + Alt + " : "Alt + ") + (Keys)f.Key;
+  string chord = HotkeyChord;
   shortcut.Text = f.Key == 0 ? T("میان‌بر خاموش است", "Shortcut disabled") : registered
    ? $"{chord}   •   {T("ثبت برداشت", "Log harvest")}"
    : T($"ثبت نشد ({chord})؛ کلید دیگری انتخاب کنید", $"{chord} unavailable. Choose another shortcut.");
@@ -191,8 +206,8 @@ partial class PanelForm:Form {
  {
   if (message.Msg == HotkeyMessage && message.WParam.ToInt64() == HotkeyId)
   {
-   if (registered && Enabled && DateTime.UtcNow >= undoUntil)
-    StartCycle(DateTime.UtcNow);
+   if (registered && Enabled && !resetAt.HasValue)
+    Record();
    return;
   }
 
@@ -200,28 +215,25 @@ partial class PanelForm:Form {
  }
  void Record()
  {
-  var now = DateTime.UtcNow;
-  if (now >= undoUntil)
-  {
-   StartCycle(now);
-   return;
-  }
+  resetAt = resetAt.HasValue ? null : DateTime.UtcNow + ResetDelay;
+  RefreshView();
+ }
 
-  f.End = previous;
-  undoUntil = default;
-  Save();
-  RefreshView();
- }
- void StartCycle(DateTime now)
+ void FinishPendingReset(DateTime now)
  {
-  previous = f.End;
-  f.End = now.AddSeconds(f.Duration());
-  undoUntil = now.AddSeconds(6);
+  if (resetAt is not DateTime deadline || now < deadline)
+   return;
+
+  resetAt = null;
+  f.End = deadline.AddSeconds(f.Duration());
   Save();
-  RefreshView();
  }
+
  void RefreshView(){
-  var now=DateTime.UtcNow;int left=f.Left(now);bool undo=now<undoUntil;
+  var now = DateTime.UtcNow;
+  FinishPendingReset(now);
+  int left = f.Left(now);
+  bool pending = resetAt.HasValue;
   status.Text = left < 0
    ? T("بعد از برداشت آخرین گل، تایمر را شروع کنید", "Start the timer after harvesting the last plant")
    : left == 0
@@ -229,7 +241,7 @@ partial class PanelForm:Form {
     : $"{T("برداشت بعدی", "Next harvest")}   {f.End.Value.ToLocalTime():HH:mm:ss}";
   time.Text = left < 0 ? Clock(f.Duration()) : Clock(left);
   time.ForeColor = left > 0 && left <= 60 ? Color.Gold : mint;
-  harvest.Text = undo ? T("لغو ثبت برداشت", "Undo harvest") : T("برداشت کردم", "Log harvest");
+  harvest.Text = pending ? T("برای لغو ریست تایمر کلیک کنید", "Click to cancel timer reset") : T("برداشت کردم", "Log harvest");
   harvestItem.Text = harvest.Text;
   overlayItem.Checked = f.Floating;
   var percent = T("٪", "%");
@@ -240,16 +252,31 @@ partial class PanelForm:Form {
   }
   RefreshHotkeyLabel();
   tray.Text = "FarmMate  " + (left <= 0 ? status.Text : time.Text);
-  mini.Text = undo ? T("ثبت شد  |  لغو", "Logged  |  Undo")
+  mini.Text = pending ? harvest.Text
    : left == 0 ? T("آماده  •  برداشت کردم", "Ready  •  Log harvest") : time.Text;
-  mini.ForeColor=undo||left==0?ink:time.ForeColor;
-  mini.BackColor=undo||left==0?mint:ink;
-  if(!f.Floating||left<0||!Enabled)bar.Hide();else if(!bar.Visible)bar.Show();
+  bool showShortcut = registered && !pending;
+  mini.Width = showShortcut ? shortcutBadge.Left : FloatingWidth;
+  shortcutBadge.Text = showShortcut ? HotkeyChord : "";
+  shortcutBadge.Visible = showShortcut;
+  mini.ForeColor = pending || left == 0 ? ink : time.ForeColor;
+  mini.BackColor = pending || left == 0 ? mint : ink;
+  resetTrack.Visible = pending;
+  if (resetAt is DateTime deadline)
+  {
+   double progress = 1 - (deadline - now).TotalMilliseconds / ResetDelay.TotalMilliseconds;
+   resetFill.Width = (int)Math.Round(resetTrack.Width * Math.Clamp(progress, 0, 1));
+   resetFill.Left = f.English ? 0 : resetTrack.Width - resetFill.Width;
+  }
+
+  if (!f.Floating || (left < 0 && !pending) || !Enabled)
+   bar.Hide();
+  else if (!bar.Visible)
+   bar.Show();
  }
  void MoveBar(){
   floating.Checked=true;
-  var mover=new Form{FormBorderStyle=FormBorderStyle.FixedToolWindow,StartPosition=FormStartPosition.Manual,Location=bar.Location,Text=T("از اینجا بکشید", "Drag to move"),TopMost=true,ClientSize=new Size(174,42)};
-  Put(mover,new Button(),T("ثبت موقعیت", "Save position"),0,0,174,42).DialogResult=DialogResult.OK;
+  var mover=new Form{FormBorderStyle=FormBorderStyle.FixedToolWindow,StartPosition=FormStartPosition.Manual,Location=bar.Location,Text=T("از اینجا بکشید", "Drag to move"),TopMost=true,ClientSize=bar.ClientSize};
+  Put(mover,new Button(),T("ثبت موقعیت", "Save position"),0,0,FloatingWidth,FloatingHeight).DialogResult=DialogResult.OK;
   bar.Hide();
   if(mover.ShowDialog(this)==DialogResult.OK){bar.Location=mover.Location;f.X=bar.Left;f.Y=bar.Top;Save();}
   mover.Dispose();RefreshView();
@@ -285,7 +312,7 @@ partial class PanelForm:Form {
   int left=f.Left(DateTime.UtcNow);if(left<0)left=f.Duration();
   var m=Field(d,T("دقیقه", "Minutes"),0,left/60,1440);var s=Field(d,T("ثانیه", "Seconds"),1,left%60,59);
   if(d.ShowDialog(this)!=DialogResult.OK)return;
-  undoUntil=default;f.End=DateTime.UtcNow.AddSeconds((int)(60*m.Value+s.Value));Save();RefreshView();
+  resetAt=null;f.End=DateTime.UtcNow.AddSeconds((int)(60*m.Value+s.Value));Save();RefreshView();
  }
  [STAThread] static void Main(string[] args){
   ApplicationConfiguration.Initialize();
@@ -303,21 +330,32 @@ partial class PanelForm:Form {
    test.Bind();
    if (!test.registered) throw new Exception("Windows rejected the test hotkey.");
    var hotkey = Message.Create(test.Handle, HotkeyMessage, (IntPtr)HotkeyId, IntPtr.Zero);
+   DateTime? originalDeadline = test.f.End;
    test.WndProc(ref hotkey);
-   var deadline = test.f.End;
-   if (deadline < now.AddSeconds(2400) || deadline > DateTime.UtcNow.AddSeconds(2400)) throw new Exception("Hotkey did not restart the active timer.");
+   DateTime? confirmationDeadline = test.resetAt;
+   if (confirmationDeadline is null || test.f.End != originalDeadline)
+    throw new Exception("The hotkey should queue the reset without changing the timer.");
    test.WndProc(ref hotkey);
-   if (test.f.End != deadline) throw new Exception("Repeated hotkey changed the deadline.");
+   test.FinishPendingReset(confirmationDeadline.Value.AddMilliseconds(-1));
+   if (test.resetAt != confirmationDeadline || test.f.End != originalDeadline)
+    throw new Exception("The timer reset before the confirmation deadline.");
    test.Record();
-   if (test.f.End != now.AddMinutes(2)) throw new Exception("Undo did not restore the previous deadline.");
+   test.FinishPendingReset(confirmationDeadline.Value);
+   if (test.resetAt != null || test.f.End != originalDeadline)
+    throw new Exception("Cancellation did not preserve the previous deadline.");
+   test.WndProc(ref hotkey);
+   var commitAt = test.resetAt ?? throw new Exception("No reset was queued.");
+   test.FinishPendingReset(commitAt);
+   if (test.resetAt != null || test.f.End != commitAt.AddSeconds(2400))
+    throw new Exception("The timer did not restart after the confirmation delay.");
    using var about = test.CreateAbout();
    if (about.Icon == null) throw new Exception("Application icon is missing.");
-   if (test.f.English || test.mini.ContextMenuStrip != test.tray.ContextMenuStrip)
+   if (test.f.English || !about.RightToLeftLayout || test.mini.ContextMenuStrip != test.tray.ContextMenuStrip)
     throw new Exception("Default language or floating timer menu is incorrect.");
    test.f.English = true;
    test.ApplyLanguage();
    using var englishAbout = test.CreateAbout();
-   if (test.openItem.Text != "Open dashboard" || englishAbout.Text != "FarmMate Help and About")
+   if (englishAbout.RightToLeftLayout || test.openItem.Text != "Open dashboard" || englishAbout.Text != "FarmMate Help and About")
     throw new Exception("English translations did not apply.");
    test.Close();
    return;
