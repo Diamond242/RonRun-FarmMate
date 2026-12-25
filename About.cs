@@ -51,24 +51,26 @@ partial class PanelForm
         instructions.ForeColor = mint;
         instructions.TextAlign = ContentAlignment.MiddleLeft;
 
-        AddAboutText(about, 159, 189, T(
-            "۱. ماژول‌های نصب‌شده را انتخاب کنید. زمان پایه و درصدها از «تنظیمات رشد» قابل تغییرند.\n" +
-            "۲. پس از برداشت آخرین گل، «برداشت کردم» را بزنید یا از میان‌بر استفاده کنید. برای چرخه‌ای که از قبل شروع شده، «اصلاح زمان» را بزنید.\n" +
-            "۳. میان‌بر زیر تایمر دیده می‌شود. بعد از ثبت برداشت، نوار سه‌ثانیه‌ای پر می‌شود. برای لغو ریست، قبل از پر شدن نوار روی پیام کلیک کنید.\n" +
-            "۴. دستگیرهٔ چهارجهتهٔ بالای تایمر شناور را بکشید. موقعیت با رها کردن ماوس ذخیره می‌شود. برای دیدن منوی سریع، روی تایمر یا آیکون کنار ساعت راست‌کلیک کنید.",
-            "1. Select the installed modules. Use Growth settings to adjust the base time or bonuses.\n" +
-            "2. Log the harvest after picking the last plant. Use Adjust timer to match a cycle already in progress.\n" +
-            "3. The shortcut is shown beneath the timer. Logging a harvest starts a three-second bar. Click the message before the bar fills to cancel the reset.\n" +
-            "4. Drag the four-arrow handle at the top to move the floating timer. Its position is saved when you release the mouse. Right-click the timer or tray icon for the quick menu."));
+        AddAboutText(about, 159, 206, T(
+            "۱. برای میزهای با ماژول‌های یکسان، یک میز کافی است. با «افزودن میز» نام و ماژول‌های هر گروه را تعیین کنید.\n" +
+            "۲. برای شروع هر میز «برداشت کردم» را بزنید یا زمان باقی‌مانده را از «اصلاح زمان» وارد کنید.\n" +
+            "۳. نزدیک‌ترین برداشت بالای فهرست است. میان‌بر همان میز را ثبت می‌کند. برای لغو، تا سه ثانیه روی پیام کلیک کنید.\n" +
+            "۴. دستگیرهٔ بالای پنل را بکشید تا موقعیت ذخیره شود. برای منوی سریع روی پنل راست‌کلیک کنید.\n" +
+            "۵. در «به‌روزرسانی» می‌توانید نصب خودکار و اجرای دوبارهٔ برنامه را فعال کنید.",
+            "1. One timer is enough for tables with identical modules. Use Add table to name each group and select its modules.\n" +
+            "2. Select Log harvest to start a table, or Adjust timer to enter its remaining time.\n" +
+            "3. The shortcut targets the first table, with the nearest harvest. Click the message within three seconds to cancel.\n" +
+            "4. Drag the top handle to move the panel. Right-click for the quick menu.\n" +
+            "5. Enable automatic installation and restart in Updates."));
 
         var privacy = Put(about, new Label { RightToLeft = ReadingDirection },
-            T("حریم خصوصی و نحوهٔ کار", "Privacy and game integration"), 24, 356, 478, 30, 12);
+            T("حریم خصوصی و نحوهٔ کار", "Privacy and game integration"), 24, 368, 478, 30, 12);
         privacy.ForeColor = mint;
         privacy.TextAlign = ContentAlignment.MiddleLeft;
 
-        AddAboutText(about, 394, 120, T(
-            "FarmMate با ساعت ویندوز و زمان‌هایی که وارد می‌کنید کار می‌کند. به پردازش، حافظه، فایل‌ها یا تصویر بازی دسترسی ندارد، ورودی به بازی نمی‌فرستد و دادهٔ شخصی یا سیستمی جمع‌آوری نمی‌کند. فقط تنظیمات و زمان برداشت روی همین دستگاه ذخیره می‌شوند.",
-            "FarmMate uses the Windows clock and the timing details you enter. It does not read the game's process, memory, files, or screen, send input to the game, or collect personal or system data. Settings and the harvest deadline stay on this device."));
+        AddAboutText(about, 404, 118, T(
+            "FarmMate با ساعت ویندوز و زمان‌هایی که وارد می‌کنید کار می‌کند. به پردازش، حافظه، فایل‌ها یا تصویر بازی دسترسی ندارد، ورودی به بازی نمی‌فرستد و دادهٔ شخصی یا سیستمی جمع‌آوری نمی‌کند. تنظیمات و زمان‌های برداشت روی دستگاه ذخیره می‌شوند. برنامه برای بررسی نسخهٔ جدید به گیت‌هاب متصل می‌شود.",
+            "FarmMate uses the Windows clock and the timing details you enter. It does not read the game's process, memory, files, or screen, send input to the game, or collect personal or system data. Settings and harvest deadlines stay on this device. FarmMate contacts GitHub to check for updates."));
 
         var close = Put(about, new Button { DialogResult = DialogResult.OK }, T("بستن", "Close"), 24, 528, 478, 36);
         about.AcceptButton = close;
