@@ -1,5 +1,7 @@
 # FarmMate for ROB RUN
 
+[راهنمای فارسی و آموزش نصب و استفاده](README.fa.md)
+
 FarmMate is an open-source Windows companion that tracks greenhouse harvests in ROB RUN. Select your grow-table modules, log a harvest, and FarmMate counts down to the next one. It runs in the Windows notification area and can show a compact vertical floating timer while you play.
 
 ## Install on Windows
