@@ -2,7 +2,7 @@
 <PropertyGroup>
 <OutputType>WinExe</OutputType>
 <TargetFramework>net10.0-windows</TargetFramework>
-<Version>2.0.0</Version>
+<Version>2.0.1</Version>
 <ApplicationIcon>FarmMate.ico</ApplicationIcon>
 <UseWindowsForms>true</UseWindowsForms>
 <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

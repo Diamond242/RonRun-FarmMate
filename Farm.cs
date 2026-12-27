@@ -31,6 +31,32 @@ sealed class Farm
     public int Bonus(GrowTable table) => Rates.Where((rate, i) => table.Enabled[i]).Sum();
     public int Duration(GrowTable table) => (int)Math.Ceiling(Minutes * 6000d / (100 + Bonus(table)));
 
+    public void ToggleModule(GrowTable table, int index, DateTime now)
+    {
+        int previousDuration = Duration(table);
+        table.Enabled[index] = !table.Enabled[index];
+        RescaleRemaining(table, previousDuration, now);
+    }
+
+    public void SetGrowth(int minutes, int[] rates, DateTime now)
+    {
+        var previousDurations = Tables.Select(Duration).ToArray();
+        Minutes = minutes;
+        Rates = rates;
+        for (int i = 0; i < Tables.Count; i++)
+            RescaleRemaining(Tables[i], previousDurations[i], now);
+    }
+
+    private void RescaleRemaining(GrowTable table, int previousDuration, DateTime now)
+    {
+        if (table.End is not DateTime end || end <= now) return;
+        int duration = Duration(table);
+        if (duration == previousDuration) return;
+
+        // Preserve the fraction of growth left, including sub-second precision.
+        table.End = now.AddSeconds((end - now).TotalSeconds * duration / previousDuration);
+    }
+
     public static Farm Load(string json)
     {
         using var document = JsonDocument.Parse(json);

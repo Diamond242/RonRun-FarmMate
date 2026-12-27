@@ -9,7 +9,6 @@ partial class PanelForm
     Button addTable, editTable;
     Label tableHint;
     GrowTable selected, pendingTable;
-    int pendingDuration;
 
     string TableTitle(GrowTable table) => string.IsNullOrWhiteSpace(table.Title)
         ? T("میز", "Table") + " " + (f.Tables.IndexOf(table) + 1) : table.Title;

@@ -94,7 +94,14 @@ partial class PanelForm:Form {
    using var crop=source.Clone(new Rectangle(1+i*130,0,122,121),source.PixelFormat);
    tile.Image=new Bitmap(crop,84,84);tile.TextImageRelation=TextImageRelation.ImageAboveText;
    tile.FlatAppearance.BorderSize=2;
-   tile.Click+=(_,_)=>{selected.Enabled[index]=!selected.Enabled[index];Save();RefreshView();};
+   tile.Click += (_, _) =>
+   {
+    var now = DateTime.UtcNow;
+    FinishPendingReset(now);
+    f.ToggleModule(selected, index, now);
+    Save();
+    RefreshView();
+   };
   }
   growthSettings=ActionButton("",22,421,174,Settings);
   adjustTime=ActionButton("",208,421,174,Adjust);
@@ -235,7 +242,6 @@ partial class PanelForm:Form {
   if (pendingTable != null) { CancelReset(); return; }
   if (selected != table) tableSelector.SelectedIndex = f.Tables.IndexOf(table);
   pendingTable = table;
-  pendingDuration = f.Duration(table);
   resetAt = DateTime.UtcNow + ResetDelay;
   RefreshView();
  }
@@ -253,7 +259,7 @@ partial class PanelForm:Form {
    return;
 
   resetAt = null;
-  pendingTable.End = deadline.AddSeconds(pendingDuration);
+  pendingTable.End = deadline.AddSeconds(f.Duration(pendingTable));
   pendingTable = null;
   Save();
  }
@@ -370,7 +376,9 @@ partial class PanelForm:Form {
   var ctrl = Put(d, new CheckBox { Checked = f.ControlModifier, RightToLeft = ReadingDirection },
    T("همراه با Ctrl", "Include Ctrl"), 146, 226, 176, 32);
   if(d.ShowDialog(this)!=DialogResult.OK)return;
-  f.Minutes=(int)minutes.Value;f.Rates=rates.Select(n=>(int)n.Value).ToArray();
+  var now = DateTime.UtcNow;
+  FinishPendingReset(now);
+  f.SetGrowth((int)minutes.Value, rates.Select(n => (int)n.Value).ToArray(), now);
   f.Key=keys.SelectedIndex==0?0:64+keys.SelectedIndex;f.ControlModifier=ctrl.Checked;Bind();Save();RefreshView();
  }
  void Adjust(){
@@ -390,6 +398,19 @@ partial class PanelForm:Form {
    if(model.Duration(firstTable)!=2400)throw new Exception();
    firstTable.Enabled=[false,false,false];if(model.Duration(firstTable)!=3600)throw new Exception();
    firstTable.End=now.AddMinutes(1);if(firstTable.Left(now)!=60||firstTable.Left(now.AddHours(1))!=0)throw new Exception();
+   firstTable.End = now.AddMinutes(30);
+   var untouched = new GrowTable { End = now.AddMinutes(10) };
+   model.Tables.Add(untouched);
+   model.ToggleModule(firstTable, 0, now);
+   model.ToggleModule(firstTable, 1, now);
+   model.ToggleModule(firstTable, 2, now);
+   if (firstTable.Left(now) != 1200 || untouched.End != now.AddMinutes(10))
+    throw new Exception("Module changes must preserve progress and affect only the selected table.");
+   model.SetGrowth(30, [12, 14, 24], now);
+   if (firstTable.Left(now) != 600 || untouched.Left(now) != 300)
+    throw new Exception("Shared growth settings must update both timers.");
+   model.ToggleModule(firstTable, 0, now.AddHours(1));
+   if (firstTable.End != now.AddMinutes(10)) throw new Exception("A ready table must stay ready.");
    using var test = new PanelForm(true);
    test.f.Floating = false;
    if (test.bar.Width > 112 || test.dragGrip.Bottom != test.rows[test.selected].Timer.Top)
@@ -440,6 +461,13 @@ partial class PanelForm:Form {
    test.WndProc(ref hotkey);
    if (test.pendingTable != other) throw new Exception("The hotkey targeted the wrong table.");
    test.CancelReset();
+   test.Record(other);
+   var pendingDeadline = test.resetAt ?? throw new Exception("Missing reset deadline.");
+   test.f.ToggleModule(other, 2, DateTime.UtcNow);
+   test.FinishPendingReset(pendingDeadline);
+   if (other.End != pendingDeadline.AddSeconds(2904))
+    throw new Exception("Reset must use the current module settings.");
+   test.f.ToggleModule(other, 2, pendingDeadline);
    var restored = Farm.Load(JsonSerializer.Serialize(test.f));
    if (restored.Tables.Count != 2 || restored.Duration(restored.Tables[1]) != 3600 ||
        restored.Tables[0].End != test.f.Tables[0].End) throw new Exception("Table persistence failed.");
