@@ -6,11 +6,11 @@
 
 ## A harvest at a glance
 
-<img src="docs/timer-en.png" alt="Three greenhouse timers sorted by harvest time. North has 42 seconds left, South 12 minutes and East 25 minutes." align="right" width="112">
+<img src="docs/timer-en.png" alt="Three greenhouse timers sorted by harvest time. Table 1 has 42 seconds left, Greenhouse 2 12 minutes and Table 3 25 minutes." align="right" width="112">
 
-In this example, **North** is 42 seconds from harvest. The countdown turns yellow in the final minute. When it reaches zero, the timer waits for you to harvest.
+In this example, **Table 1** is 42 seconds from harvest. The countdown turns yellow in the final minute. When it reaches zero, the timer waits for you to harvest.
 
-After picking the last plant in North, press **Alt + G**. You have three seconds to cancel. Once North starts its next 40-minute cycle, **South** moves to the top with just under 12 minutes remaining.
+After picking the last plant in Table 1, press **Alt + G**. You have three seconds to cancel. Once Table 1 starts its next 40-minute cycle, **Greenhouse 2** moves to the top with just under 12 minutes remaining.
 
 You can see the next harvest without opening the dashboard. If you harvest a different table first, select it in the dashboard and click **Log harvest**.
 
