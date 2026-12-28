@@ -6,7 +6,7 @@
 
 ## A harvest at a glance
 
-<img src="docs/timer-en.png" alt="Three greenhouse timers sorted by harvest time. Table 1 has 42 seconds left, Greenhouse 2 12 minutes and Table 3 25 minutes." align="right" width="112">
+<img src="docs/harvest-timers-en.png" alt="Three greenhouse timers sorted by harvest time. Table 1 has 42 seconds left, Greenhouse 2 12 minutes and Table 3 25 minutes." align="right" width="112">
 
 In this example, **Table 1** is 42 seconds from harvest. The countdown turns yellow in the final minute. When it reaches zero, the timer waits for you to harvest.
 
