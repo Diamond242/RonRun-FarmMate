@@ -79,7 +79,11 @@ partial class PanelForm:Form {
   FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
   bool first=!File.Exists(file);
 
-  if(!first&&!testMode)try{f=Farm.Load(File.ReadAllText(file));}
+  if (!first && !testMode) try
+  {
+   f = Farm.Load(File.ReadAllText(file), DateTime.UtcNow, out bool migrated);
+   if (migrated) Save();
+  }
   catch{f=new();first=true;MessageBox.Show("تنظیمات خوانده نشد. مقادیر اولیه بارگذاری شدند.\nCould not load settings. Defaults were restored.");}
   CreateTableSelector();
   status=Put(this,new Label(),"",12,93,380,30);
@@ -286,7 +290,7 @@ partial class PanelForm:Form {
    status.Text = TableTitle(selected) + "  •  " + (left < 0 ? T("شروع نشده", "Not started") : status.Text);
   overlayItem.Checked = f.Floating;
   var percent = T("٪", "%");
-  summary.Text = $"{T("دورهٔ بعد", "Next cycle")}   {Clock(f.Duration(selected))}     •     {T("افزایش سرعت", "Growth bonus")}   {f.Bonus(selected)}{percent}";
+  summary.Text = $"{T("دورهٔ بعد", "Next cycle")}   {Clock(f.Duration(selected))}     •     {T("کاهش زمان", "Time reduction")}   {f.Reduction(selected)}{percent}";
   for(int i=0;i<3;i++){
    tiles[i].Text=(selected.Enabled[i]?"✓ ":"")+ModuleName(i)+" "+f.Rates[i]+percent;
    tiles[i].FlatAppearance.BorderColor=selected.Enabled[i]?mint:card;
@@ -368,14 +372,21 @@ partial class PanelForm:Form {
  void Settings(){
   using var d=Dialog(T("تنظیمات دورهٔ بعد", "Next cycle settings"),350);
   var minutes=Field(d,T("زمان پایه (دقیقه)", "Base time (minutes)"),0,f.Minutes,1440,1);
-  var rates=Enumerable.Range(0,3).Select(i=>Field(d,ModuleName(i)+T(" (درصد)", " (%)"),i+1,f.Rates[i],500)).ToArray();
+  var rates=Enumerable.Range(0,3).Select(i=>Field(d,ModuleName(i)+T(" (درصد)", " (%)"),i+1,f.Rates[i],100)).ToArray();
   Put(d,new Label(),T("میان‌بر برداشت", "Harvest shortcut"),145,192,178,30);
   var keys=Put(d,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,BackColor=card},"",20,192,110,32);
   keys.Items.Add(T("خاموش", "Off"));for(int i=65;i<=90;i++)keys.Items.Add("Alt + "+(char)i);
   keys.SelectedIndex = f.Key is >= 65 and <= 90 ? f.Key - 64 : 0;
   var ctrl = Put(d, new CheckBox { Checked = f.ControlModifier, RightToLeft = ReadingDirection },
    T("همراه با Ctrl", "Include Ctrl"), 146, 226, 176, 32);
-  if(d.ShowDialog(this)!=DialogResult.OK)return;
+  while (true)
+  {
+   if (d.ShowDialog(this) != DialogResult.OK) return;
+   if (rates.Sum(n => n.Value) <= 100) break;
+   MessageBox.Show(d, T("مجموع درصدهای کاهش زمان نباید بیشتر از ۱۰۰ باشد.",
+    "The total time reduction cannot exceed 100%."));
+   d.DialogResult = DialogResult.None;
+  }
   var now = DateTime.UtcNow;
   FinishPendingReset(now);
   f.SetGrowth((int)minutes.Value, rates.Select(n => (int)n.Value).ToArray(), now);
@@ -395,7 +406,7 @@ partial class PanelForm:Form {
   if(args.Contains("--test")){
    var model=new Farm();var now=DateTime.UtcNow;
    var firstTable = model.Tables[0];
-   if(model.Duration(firstTable)!=2400)throw new Exception();
+   if(model.Duration(firstTable)!=1800)throw new Exception();
    firstTable.Enabled=[false,false,false];if(model.Duration(firstTable)!=3600)throw new Exception();
    firstTable.End=now.AddMinutes(1);if(firstTable.Left(now)!=60||firstTable.Left(now.AddHours(1))!=0)throw new Exception();
    firstTable.End = now.AddMinutes(30);
@@ -404,13 +415,13 @@ partial class PanelForm:Form {
    model.ToggleModule(firstTable, 0, now);
    model.ToggleModule(firstTable, 1, now);
    model.ToggleModule(firstTable, 2, now);
-   if (firstTable.Left(now) != 1200 || untouched.End != now.AddMinutes(10))
+   if (firstTable.Left(now) != 900 || untouched.End != now.AddMinutes(10))
     throw new Exception("Module changes must preserve progress and affect only the selected table.");
    model.SetGrowth(30, [12, 14, 24], now);
-   if (firstTable.Left(now) != 600 || untouched.Left(now) != 300)
+   if (firstTable.Left(now) != 450 || untouched.Left(now) != 300)
     throw new Exception("Shared growth settings must update both timers.");
    model.ToggleModule(firstTable, 0, now.AddHours(1));
-   if (firstTable.End != now.AddMinutes(10)) throw new Exception("A ready table must stay ready.");
+   if (firstTable.End != now.AddSeconds(450)) throw new Exception("A ready table must stay ready.");
    using var test = new PanelForm(true);
    test.f.Floating = false;
    if (test.bar.Width > 112 || test.dragGrip.Bottom != test.rows[test.selected].Timer.Top)
@@ -425,8 +436,12 @@ partial class PanelForm:Form {
    test.FinishBarDrag();
    if (test.f.X != edge.X || test.f.Y != edge.Y)
     throw new Exception("Releasing the drag did not save the floating timer position.");
-   var legacy = Farm.Load("{\"Enabled\":[false,true,false],\"End\":\"2026-01-01T00:00:00Z\"}");
+   var legacy = Farm.Load("{\"Enabled\":[false,true,false],\"End\":\"2026-01-01T00:00:00Z\"}", now, out _);
    if (legacy.Tables[0].Enabled[0] || !legacy.Tables[0].End.HasValue) throw new Exception("Migration failed.");
+   var previous = Farm.Load(JsonSerializer.Serialize(new { End = now.AddMinutes(20) }), now, out bool migrated);
+   var reloaded = Farm.Load(JsonSerializer.Serialize(previous), now, out bool again);
+   if (!migrated || again || reloaded.Tables[0].Left(now) != 900)
+    throw new Exception("The old timer must be converted once, preserving progress.");
    test.selected.End = now.AddMinutes(2);
    var other = new GrowTable { End = now.AddMinutes(4), Enabled = [false, false, false] };
    test.f.Tables.Add(other);
@@ -453,7 +468,7 @@ partial class PanelForm:Form {
    test.WndProc(ref hotkey);
    var commitAt = test.resetAt ?? throw new Exception("No reset was queued.");
    test.FinishPendingReset(commitAt);
-   if (test.resetAt != null || test.selected.End != commitAt.AddSeconds(2400))
+   if (test.resetAt != null || test.selected.End != commitAt.AddSeconds(1800))
     throw new Exception("The timer did not restart after the confirmation delay.");
    test.RefreshView();
    if (test.f.Ordered().First() != other || test.rows[other].Timer.Top >= test.rows[test.selected].Timer.Top)
@@ -465,10 +480,10 @@ partial class PanelForm:Form {
    var pendingDeadline = test.resetAt ?? throw new Exception("Missing reset deadline.");
    test.f.ToggleModule(other, 2, DateTime.UtcNow);
    test.FinishPendingReset(pendingDeadline);
-   if (other.End != pendingDeadline.AddSeconds(2904))
+   if (other.End != pendingDeadline.AddSeconds(2736))
     throw new Exception("Reset must use the current module settings.");
    test.f.ToggleModule(other, 2, pendingDeadline);
-   var restored = Farm.Load(JsonSerializer.Serialize(test.f));
+   var restored = Farm.Load(JsonSerializer.Serialize(test.f), now, out _);
    if (restored.Tables.Count != 2 || restored.Duration(restored.Tables[1]) != 3600 ||
        restored.Tables[0].End != test.f.Tables[0].End) throw new Exception("Table persistence failed.");
    using var about = test.CreateAbout();

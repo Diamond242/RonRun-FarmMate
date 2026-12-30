@@ -10,7 +10,7 @@
 
 In this example, **Table 1** is 42 seconds from harvest. The countdown turns yellow in the final minute. When it reaches zero, the timer waits for you to harvest.
 
-After picking the last plant in Table 1, press **Alt + G**. You have three seconds to cancel. Once Table 1 starts its next 40-minute cycle, **Greenhouse 2** moves to the top with just under 12 minutes remaining.
+After picking the last plant in Table 1, press **Alt + G**. You have three seconds to cancel. Once Table 1 starts its next 30-minute cycle, **Greenhouse 2** moves to the top with just under 12 minutes remaining.
 
 You can see the next harvest without opening the dashboard. If you harvest a different table first, select it in the dashboard and click **Log harvest**.
 
@@ -21,7 +21,7 @@ You can see the next harvest without opening the dashboard. If you harvest a dif
 | Feature | How it helps |
 | --- | --- |
 | **Up to 12 named timers** | Give each table or group a name and its own harvest time. Tables with identical modules that you harvest together can share one timer. |
-| **Equipment-based timing** | Select the fan, water pump and UV lamp for each table. Adjust the shared base time and growth bonuses to match your game. |
+| **Equipment-based timing** | Select the fan, water pump and UV lamp for each table. Adjust the shared base time and time reductions to match your game. |
 | **Live recalculation** | Change equipment during a cycle and the remaining time adjusts immediately, preserving growth progress. A table that is already ready stays ready. |
 | **A slim floating panel** | See all timers in harvest order, with unstarted tables last. Drag the top handle to move the panel, or hide it from the right-click menu. |
 | **Quick harvest controls** | Use the configurable shortcut for the first row, click a ready timer, or log a specific table from the dashboard. A three-second progress bar gives you time to cancel. |
@@ -31,9 +31,9 @@ You can see the next harvest without opening the dashboard. If you harvest a dif
 
 ### How the timer calculates growth
 
-With the default settings, a cycle takes **60 minutes** without equipment. The fan adds 12% to growth speed, the pump 14% and the UV lamp 24%. With all three, the combined bonus is 50%, so the cycle takes **40 minutes** (60 ÷ 1.5).
+With the default settings, a cycle takes **60 minutes** without equipment. The fan, water pump and UV lamp reduce the base time by 12%, 14% and 24% respectively. With all three, the total reduction is 50%, so the cycle takes **30 minutes** (60 × 0.5).
 
-If a table is halfway through a 60-minute cycle when you enable all three modules, FarmMate changes the remaining time from 30 to **20 minutes**. You can also enter the remaining time manually to match the game.
+If a table is halfway through a 60-minute cycle when you enable all three modules, FarmMate changes the remaining time from 30 to **15 minutes**. You can also enter the remaining time manually to match the game.
 
 FarmMate runs in the Windows notification area and uses the Windows clock. It reads no game data and sends no input to ROB RUN. The shortcut records a harvest in FarmMate after you perform it in the game.
 
@@ -44,7 +44,7 @@ Download the **Setup.exe** installer from [GitHub Releases](https://github.com/D
 ## Quick start
 
 1. Start FarmMate. The interface opens in Persian by default. Select **English** on the dashboard to switch languages.
-2. Use **Add table** to name each group of tables. One timer is enough for tables with identical modules. Select the fan, water pump, and UV lamp installed on your tables. Use **Growth settings** to change the base time, module bonuses, or harvest shortcut.
+2. Use **Add table** to name each group of tables. One timer is enough for tables with identical modules. Select the fan, water pump, and UV lamp installed on your tables. Use **Growth settings** to change the base time, module reductions, or harvest shortcut.
 3. After harvesting the last plant in the group, select **Log harvest** or press **Alt + G** to queue the next cycle. The floating timer shows your shortcut beneath the countdown and a three-second progress bar when you log a harvest. Click the cancellation message before the bar fills to keep the current timer. If a cycle is already underway, use **Adjust timer** to enter the remaining time.
 4. Right-click the floating timer or the notification-area icon to open the quick menu. Drag the four-arrow handle at the top of the floating timer to move it. The position is saved when you release the mouse. You can hide the timer from the quick menu. Its window works best in windowed or borderless mode.
 

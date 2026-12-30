@@ -16,6 +16,7 @@ sealed class GrowTable
 
 sealed class Farm
 {
+    public int TimingVersion { get; set; } = 2;
     public bool English { get; set; }
     public int Minutes { get; set; } = 60;
     public int[] Rates { get; set; } = [12, 14, 24];
@@ -28,8 +29,8 @@ sealed class Farm
     public bool AutoUpdate { get; set; }
 
     public IEnumerable<GrowTable> Ordered() => Tables.OrderBy(t => t.End ?? DateTime.MaxValue);
-    public int Bonus(GrowTable table) => Rates.Where((rate, i) => table.Enabled[i]).Sum();
-    public int Duration(GrowTable table) => (int)Math.Ceiling(Minutes * 6000d / (100 + Bonus(table)));
+    public int Reduction(GrowTable table) => Math.Clamp(Rates.Where((rate, i) => table.Enabled[i]).Sum(), 0, 100);
+    public int Duration(GrowTable table) => (int)Math.Ceiling(Minutes * 60d * (100 - Reduction(table)) / 100);
 
     public void ToggleModule(GrowTable table, int index, DateTime now)
     {
@@ -51,13 +52,13 @@ sealed class Farm
     {
         if (table.End is not DateTime end || end <= now) return;
         int duration = Duration(table);
-        if (duration == previousDuration) return;
+        if (previousDuration == 0 || duration == previousDuration) return;
 
         // Preserve the fraction of growth left, including sub-second precision.
         table.End = now.AddSeconds((end - now).TotalSeconds * duration / previousDuration);
     }
 
-    public static Farm Load(string json)
+    public static Farm Load(string json, DateTime now, out bool migrated)
     {
         using var document = JsonDocument.Parse(json);
         var farm = document.RootElement.Deserialize<Farm>();
@@ -67,6 +68,18 @@ sealed class Farm
         if (farm.Rates?.Length != 3 || farm.Tables is not { Count: >= 1 and <= 12 } ||
             farm.Tables.Any(t => t?.Enabled?.Length != 3 || t.Title == null))
             throw new JsonException("Invalid greenhouse settings.");
+        migrated = !document.RootElement.TryGetProperty(nameof(TimingVersion), out _)
+            || farm.TimingVersion < 2;
+        if (migrated)
+        {
+            foreach (var table in farm.Tables)
+            {
+                int oldBonus = farm.Rates.Where((rate, i) => table.Enabled[i]).Sum();
+                int oldDuration = (int)Math.Ceiling(farm.Minutes * 6000d / (100 + oldBonus));
+                farm.RescaleRemaining(table, oldDuration, now);
+            }
+            farm.TimingVersion = 2;
+        }
         return farm;
     }
 }
